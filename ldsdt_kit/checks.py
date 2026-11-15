@@ -1,10 +1,8 @@
-"""各模块产物的结构检查。评测与学生工作流共用：工作流的 Python 节点可以直接调用。
+"""各模块产物的结构检查，供 grade 与 try 使用。
 
-    from ldsdt_kit import checks
-    problems = checks.spec(run_dir)        # 空列表表示通过
-
-公开函数（spec、manifest、conformance、scenarios、report、fr_list）只返回问题列表，不涉及评分依据中的答案；
-以下划线开头的函数返回评分需要的细节，供 grade 使用。
+学生系统不得导入本模块（见 ldsdt_kit/__init__.py）；学生要自查时运行 `uv run ldsdt try <需求> --lab N -v`。
+公开函数（spec、manifest、conformance、scenarios、report、fr_list）只返回问题列表；
+以下划线开头的函数返回评分需要的细节。
 """
 
 from __future__ import annotations

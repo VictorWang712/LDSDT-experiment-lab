@@ -281,6 +281,13 @@ def run(args) -> int:
     reqs = lab_tasks(root, lab, args.task)
     timeout = args.timeout or config.LAB_TIMEOUTS[lab]
 
+    if not args.no_run:
+        # 先同步再检查：否则改了 agents/ 却没手动 sync 时，doctor 的「智能体同步」会误判失败（0.3.9）。
+        info("== 同步智能体")
+        if not sync.sync_agents(verbose=False):
+            return 1
+        ok("已同步\n")
+
     info("== 环境检查")
     doctor.ensure_pull_merges(root)
     checks_ = doctor.checks(root, offline=args.no_run)
@@ -290,10 +297,6 @@ def run(args) -> int:
     gateway_busy = any(c.get("warning") for c in checks_ if c["name"] == "Qwen 接口")
 
     if not args.no_run:
-        info("\n== 同步智能体")
-        if not sync.sync_agents(verbose=False):
-            return 1
-        ok("已同步")
         info(f"\n== 在 {len(reqs)} 份计分需求上运行系统")
         for req in reqs:
             run_task(root, lab, req, timeout)
