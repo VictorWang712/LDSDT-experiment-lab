@@ -188,10 +188,7 @@ class AcceptanceReport:
 def evaluate(repo: Path, req: Requirement | list[Scenario]) -> AcceptanceReport:
     """在目标仓库上运行一组场景。req 可以是需求文档（用其验收场景），也可以直接是场景列表。
 
-    学生的工作流也可以调用它，例如：
-        from ldsdt_kit.acceptance import evaluate
-        from ldsdt_kit.reqdoc import parse
-        report = evaluate(run_dir / "repo", parse(run_dir / "input.md"))
+    只供评测使用：学生系统不得导入 ldsdt_kit（评测运行时导入会直接失败），场景执行器要自己实现。
     """
     scenarios = req if isinstance(req, list) else req.scenarios
     readme_ok = (repo / "README.md").is_file() and (repo / "README.md").stat().st_size > 0

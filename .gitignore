@@ -225,3 +225,12 @@ __marimo__/
 runs/try/
 # AiWork 在仓库根目录留下的临时文件
 .sandbox-tmp/
+
+# 系统生成的目标仓库要完整提交：上面的 Python 通用规则（lib/、build/、var/、*.log 等）不作用于 runs/ 下的 repo/，
+# 只排除缓存、虚拟环境与安装产生的文件。（kit 0.3.10）
+!/runs/lab*/*/repo/**
+/runs/lab*/*/repo/**/__pycache__/
+/runs/lab*/*/repo/**/*.py[cod]
+/runs/lab*/*/repo/**/*.egg-info/
+/runs/lab*/*/repo/**/.venv/
+/runs/lab*/*/repo/**/.env
