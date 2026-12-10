@@ -242,8 +242,10 @@ def test_scenarios_and_report(tmp_path):
     p.write_text("- id: X1\n  steps:\n    - run: [a]\n      expect: {exit: 0, stderr_contains: [boom]}\n"
                  "- id: X1\n  steps: []\n", encoding="utf-8")
     scs, problems = checks._scenarios(p)
-    assert [s.id for s in scs] == ["X1"] and len(problems) == 2
+    assert [s.id for s in scs] == ["X1"] and len(problems) == 1
     p.write_text("- id: X1\n  steps:\n    - run: [a]\n      expect: {stdout_has: [x]}\n", encoding="utf-8")
+    assert "不支持的 expect 字段" in checks.scenarios(p)[0]
+    p.write_text("a: [", encoding="utf-8")
     assert "格式错误" in checks.scenarios(p)[0]
     run_dir = tmp_path / "run"
     (run_dir / "tests").mkdir(parents=True)
@@ -251,6 +253,36 @@ def test_scenarios_and_report(tmp_path):
     (run_dir / "tests" / "report.json").write_text(json.dumps(
         {"iterations": [{"round": 1, "scenarios": 3, "passed": 2, "dispatch": {"impl": 1}}]}))
     assert checks.report(run_dir) == []
+
+
+def test_bad_scenarios_are_dropped_one_by_one(tmp_path):
+    """模型写错的场景只剔除自己，不中断评分，也不影响其他场景。"""
+    bad = ["{exit: zero}", "{exit: true}", "{exit: null}", "{stdout_regex: '(['}", "{stdout_contains: 5}",
+           "{stdout_contains: abc}", "{stdout_contains: [a: b]}", "{}"]
+    text = "- id: OK\n  steps:\n    - run: [add, x]\n      expect: {exit: 0}\n"
+    for i, e in enumerate(bad):
+        text += f"- id: B{i}\n  steps:\n    - run: [add, x]\n      expect: {e}\n"
+    text += "- id: F\n  files: {../x: a}\n  steps:\n    - run: [add, x]\n      expect: {exit: 0}\n"
+    text += "- id: N\n  steps:\n    - run: [add, no]\n      expect: {exit: 0}\n"
+    text += '- id: Z\n  steps:\n    - run: [add, "a\\0b"]\n      expect: {exit: 0}\n'
+    p = tmp_path / "s.yaml"
+    p.write_text(text, encoding="utf-8")
+    scs, problems = checks._scenarios(p)
+    assert [s.id for s in scs] == ["OK", "Z"] and len(problems) == len(bad) + 2
+    r = mutants.evaluate_tests(mutants.find_reference(ROOT, "todo-cli"), scs)
+    assert r["valid"] == ["OK"] and "无法执行" in r["invalid"]["Z"][0]
+
+
+def test_reference_dir_may_be_relative(tmp_path, monkeypatch):
+    import shutil
+    src = ROOT / "tasks" / "practice" / "reference" / "todo-cli"
+    shutil.copytree(src / "solution", tmp_path / "solutions" / "demo")
+    (tmp_path / "grading" / "demo").mkdir(parents=True)
+    shutil.copy(src / "mutants.yaml", tmp_path / "grading" / "demo" / "mutants.yaml")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(config.REFERENCE_ENV_VAR, ".")
+    ref = mutants.find_reference(ROOT, "demo")
+    assert ref.solution.is_absolute()
 
 
 def test_mutants_practice():

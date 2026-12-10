@@ -27,7 +27,7 @@ import yaml
 
 from . import config
 from .acceptance import _normalize, check_step, load_run_spec
-from .reqdoc import Scenario
+from .reqdoc import Scenario, Step
 
 
 @dataclass
@@ -59,7 +59,8 @@ def find_reference(root: Path, task_id: str) -> Reference | None:
         candidates.append((Path(ref) / "solutions" / task_id, Path(ref) / "grading" / task_id / "mutants.yaml"))
     for sol, mut in candidates:
         if sol.is_dir() and mut.is_file():
-            return Reference(sol, load_mutants(mut))
+            # 场景在临时目录中运行，相对路径会让参考实现启动不了
+            return Reference(sol.resolve(), load_mutants(mut))
     return None
 
 
@@ -104,6 +105,8 @@ class DirectRunner:
                 if msgs:
                     return False, [f"第 {i} 步 {step.run}：{m}" for m in msgs]
             return True, []
+        except (OSError, ValueError) as e:  # 如文件名互相冲突、参数含空字符
+            return False, [f"场景无法执行：{e}"]
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
@@ -114,6 +117,9 @@ def evaluate_tests(ref: Reference, scenarios: list[Scenario], workers: int | Non
     tmp = Path(tempfile.mkdtemp(prefix="ldsdt-mut-"))
     try:
         base = DirectRunner(ref.solution, tmp)
+        ok, why = base.passes(Scenario("--help", [], [Step(["--help"], {"exit": 0})]))
+        if not ok:
+            raise RuntimeError(f"参考实现无法运行（{ref.solution}）：{why}")
         with ThreadPoolExecutor(workers) as pool:
             results = list(pool.map(base.passes, scenarios))
         valid = [s for s, (ok, _) in zip(scenarios, results) if ok]

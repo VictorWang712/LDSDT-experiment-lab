@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 from pathlib import Path, PurePosixPath
 
 import yaml
 
-from .reqdoc import Requirement, Scenario, parse, parse_scenario_items
+from .reqdoc import EXPECT_KEYS, Requirement, Scenario, parse, parse_scenario_items
 
 MAX_SCENARIOS = 80
 MAX_STEPS = 20
@@ -383,25 +384,79 @@ def scenarios(path: Path) -> list[str]:
     return _scenarios(Path(path))[1]
 
 
+def _scenario_error(item) -> str | None:
+    """生成的场景由模型写出，格式错误要逐个指出来，不能让评分中断。返回第一处问题；没有问题时返回 None。"""
+    if not isinstance(item, dict) or item.get("id") is None:
+        return "缺少 id"
+    files = item.get("files") or {}
+    if not isinstance(files, dict):
+        return "files 必须是「文件名: 内容」"
+    for name, content in files.items():
+        parts = str(name).replace("\\", "/").split("/")
+        if str(name).startswith(("/", "\\")) or ":" in str(name) or ".." in parts:
+            return f"files 中的 {name!r} 必须是工作目录内的相对路径"
+        if not isinstance(content, str):
+            return f"files 中 {name!r} 的内容必须是字符串"
+    if not isinstance(item.get("covers") or [], list):
+        return "covers 必须是列表"
+    steps = item.get("steps")
+    if not isinstance(steps, list) or not steps:
+        return "没有步骤"
+    if len(steps) > MAX_STEPS:
+        return f"超过 {MAX_STEPS} 步"
+    checked = False
+    for n, s in enumerate(steps, 1):
+        if not isinstance(s, dict) or not isinstance(s.get("run"), list):
+            return f"第 {n} 步需要 run 数组"
+        for a in s["run"]:
+            if a is None or isinstance(a, (bool, list, dict)):
+                return f"第 {n} 步 run 中的 {a!r} 不是字符串或数字（yes、no、null 等要加引号）"
+        expect = s.get("expect") or {}
+        if not isinstance(expect, dict):
+            return f"第 {n} 步的 expect 必须是对象"
+        unknown = set(map(str, expect)) - EXPECT_KEYS
+        if unknown:
+            return f"第 {n} 步有不支持的 expect 字段 {sorted(unknown)}"
+        want = expect.get("exit", 0)
+        if isinstance(want, bool) or not (isinstance(want, int) or want == "nonzero"
+                                          or (isinstance(want, str) and want.isdecimal())):
+            return f"第 {n} 步的 exit 必须是整数或 nonzero，实际为 {want!r}"
+        for k in ("stdout_contains", "stdout_not_contains", "stderr_contains"):
+            v = expect.get(k, [])
+            if not isinstance(v, list) or any(x is None or isinstance(x, (list, dict)) for x in v):
+                return f"第 {n} 步的 {k} 必须是字符串列表（含冒号的字符串要加引号）"
+        if "stdout_regex" in expect:
+            try:
+                re.compile(expect["stdout_regex"])
+            except (re.error, TypeError) as e:
+                return f"第 {n} 步的 stdout_regex 不是合法的正则表达式：{e}"
+        checked = checked or bool(expect)
+    return None if checked else "所有步骤都没有 expect，什么也没有检查"
+
+
 def _scenarios(path: Path) -> tuple[list[Scenario], list[str]]:
-    """tests/scenarios.yaml：与需求文档验收场景同格式的 YAML 列表。"""
+    """tests/scenarios.yaml：与需求文档验收场景同格式的 YAML 列表。有问题的场景单独剔除，其余照常评分。"""
     try:
         items = yaml.safe_load(path.read_text(encoding="utf-8"))
-        scs = parse_scenario_items(items)
     except OSError:
         return [], [f"{path.name} 不存在"]
-    except (yaml.YAMLError, ValueError, TypeError, AttributeError) as e:
-        return [], [f"{path.name} 格式错误：{e}"]
+    except (yaml.YAMLError, ValueError) as e:
+        return [], [f"{path.name} 格式错误，整个文件无法读取：{e}"]
+    if not isinstance(items, list) or not items:
+        return [], [f"{path.name} 格式错误：必须是非空的 YAML 列表"]
     problems = []
-    ids = [s.id for s in scs]
-    if len(set(ids)) != len(ids):
-        problems.append("场景编号有重复")
-    if len(scs) > MAX_SCENARIOS:
+    if len(items) > MAX_SCENARIOS:
         problems.append(f"场景超过 {MAX_SCENARIOS} 个，只评前 {MAX_SCENARIOS} 个")
-    long = [s.id for s in scs if len(s.steps) > MAX_STEPS or not s.steps]
-    if long:
-        problems.append(f"这些场景没有步骤或超过 {MAX_STEPS} 步，不参与评分：{long}")
-    usable = [s for s in scs[:MAX_SCENARIOS] if 0 < len(s.steps) <= MAX_STEPS]
+    usable: list[Scenario] = []
+    seen: set[str] = set()
+    for n, item in enumerate(items[:MAX_SCENARIOS], 1):
+        label = str(item["id"]) if isinstance(item, dict) and item.get("id") is not None else f"第 {n} 个场景"
+        err = _scenario_error(item) or ("编号重复" if label in seen else None)
+        if err:
+            problems.append(f"{label} 不参与评分：{err}")
+            continue
+        seen.add(label)
+        usable += parse_scenario_items([item])
     return usable, problems
 
 

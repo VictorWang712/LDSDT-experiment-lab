@@ -247,6 +247,10 @@ PENDING_MAX = {"test_validity": 10, "mutation_kill": 25}
 def print_task(t: dict, verbose: bool) -> None:
     acc = t.get("acceptance")
     extra = f"，验收场景 {sum(s['passed'] for s in acc['scenarios'])}/{len(acc['scenarios'])}" if acc else ""
+    a4 = (t.get("details") or {}).get("A4")
+    if a4:
+        extra += f"，生成场景 {a4['scenario_count']} 个可用"
+        extra += f"（{len(a4['scenario_problems'])} 处格式问题，用 -v 查看）" if a4["scenario_problems"] else ""
     (ok if t["outcome"] == "completed" else warn)(
         f"{t['task_id']}：运行 {t['outcome']}{extra}，本题得分 {_sum(t['points']):.1f}")
     if acc and not acc["install_ok"]:
