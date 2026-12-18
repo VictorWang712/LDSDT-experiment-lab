@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 
-KIT_VERSION = "0.3.11"
+KIT_VERSION = "0.4.0"
 MIN_ICODE_VERSION = (0, 35, 2)
 # 课程统一使用浙大课程特供版 iCode（命令名 icode-zju，版本号带 +zju 后缀）。
 ICODE_COMMAND = "icode-zju"
@@ -37,6 +37,12 @@ LABS = (0, 1, 2, 3, 4)
 # 每个 Lab 单次运行（单份需求）的时长上限，秒。超时不判 0，按已有产物评分。
 LAB_TIMEOUTS = {0: 10 * 60, 1: 15 * 60, 2: 25 * 60, 3: 45 * 60, 4: 90 * 60}
 TRY_TIMEOUT = 90 * 60
+# 期末：在自拟需求上运行完整系统（Lab 4 的管线）一次，上限 120 分钟（2026-12-18 确认）。
+FINAL_TIMEOUT = 120 * 60
+# 期末需求的规模：功能需求 12–25 条，规则至少 3 条，验收场景 20–60 个。
+FINAL_FR_RANGE = (12, 25)
+FINAL_MIN_RULES = 3
+FINAL_SCENARIO_RANGE = (20, 60)
 # Lab 0 的计分需求（tasks/practice/ 下）；Lab 1–4 的计分需求是 tasks/public/ 下的全部需求。
 LAB0_TASKS = ("todo-cli", "wordstat")
 # 各 Lab 在 design-choices.yaml 中要填写的维度

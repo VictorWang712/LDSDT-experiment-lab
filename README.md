@@ -22,6 +22,9 @@ uv run ldsdt doctor     # 只检查环境
 | `uv run ldsdt grade lab0` | 在本 Lab 的计分需求上运行你的系统并打分；`--task <id>` 只跑一份，`--no-run` 只对已有产物打分，`-v` 显示问题与失败原因 |
 | `uv run ldsdt submit lab0` | 门槛通过后提交运行产物，打标签 `lab0-submit` 并推送 |
 | `uv run ldsdt collect --week N` | 打包本周的本地会话记录（研究用） |
+| `uv run ldsdt check-req` | 期末：检查 `final/requirement.md` 的格式、环境与规模；`--repo <目录>` 另在一个仓库上运行其中的验收场景 |
+| `uv run ldsdt final` | 期末：在 `final/requirement.md` 上运行完整系统（上限 120 分钟），产物在 `final/run/`，并用本组验收场景自查 |
+| `uv run ldsdt submit final` | 期末：核对需求、系统与运行产物都与运行时一致后提交，打标签 `final-submit` 并推送 |
 
 手动运行一次系统：
 
@@ -40,8 +43,9 @@ prompts/                  可选：提示词与模板
 tasks/public/             Lab 1–4 的计分需求，以及评分用的接口目录 <id>.interface.json
 tasks/practice/           练习需求（Lab 0 计分，之后用于调试）；reference/ 下是练习需求的参考实现与变异体
 runs/                     运行产物，提交时一并提交
+final/                    期末：本组需求 requirement.md、运行产物 run/、自查结果 result.json、技术报告 report.md
 design-choices.yaml       各 Lab 自由度的选择声明（A、B 两份必须一致）
-docs/                     iCode 工作流速查表
+docs/                     iCode 工作流速查表、期末技术报告模板
 research/                 C 的记录
 ldsdt_kit/                课程工具包，不得修改
 ```

@@ -34,8 +34,16 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--timeout", type=int, help="运行时长上限（秒），默认按 --lab 的规定")
     s.add_argument("-v", "--verbose", action="store_true", help="显示失败场景的原因")
 
-    s = sub.add_parser("submit", help="提交运行产物并打标签 lab<N>-submit")
-    s.add_argument("lab")
+    s = sub.add_parser("check-req", help="期末：检查自拟需求的格式、环境与规模")
+    s.add_argument("requirement", nargs="?", help="需求文档路径，默认 final/requirement.md")
+    s.add_argument("--repo", help="另外在这个目标仓库上运行需求中的验收场景（用来检查场景是否写对）")
+
+    s = sub.add_parser("final", help="期末：在 final/requirement.md 上运行完整系统（上限 120 分钟）并自查")
+    s.add_argument("--no-run", action="store_true", help="不运行系统，只重新自查 final/run/ 中已有产物")
+    s.add_argument("-v", "--verbose", action="store_true", help="显示失败场景的原因")
+
+    s = sub.add_parser("submit", help="提交运行产物并打标签 lab<N>-submit（期末为 final-submit）")
+    s.add_argument("lab", help="lab0 …… lab4，或 final")
     s.add_argument("--no-push", action="store_true", help="只提交和打标签，不推送")
 
     s = sub.add_parser("collect", help="打包本周的本地会话记录（研究用）")
@@ -44,12 +52,13 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--yes", action="store_true", help="不询问，打包全部（AiWork 默认项目中的会话除外）")
 
     args = p.parse_args(argv)
-    from . import collect, common, doctor, grade, setup_cmd, submit, sync
+    from . import collect, common, doctor, final, grade, setup_cmd, submit, sync
 
     common.ensure_api_key()
 
     handler = {"setup": setup_cmd.run, "doctor": doctor.run, "sync": sync.run, "grade": grade.run, "try": grade.try_run,
-               "submit": submit.run, "collect": collect.run}[args.command]
+               "submit": submit.run, "collect": collect.run,
+               "check-req": final.check_req_cmd, "final": final.final_cmd}[args.command]
     try:
         return handler(args) or 0
     except KeyboardInterrupt:
